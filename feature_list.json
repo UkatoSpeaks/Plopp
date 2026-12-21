@@ -1,0 +1,719 @@
+[
+  {
+    "id": "S1",
+    "phase": 1,
+    "category": "setup",
+    "description": "The pnpm monorepo (apps/web, apps/serve, packages/db, packages/shared) installs and `./init.sh` starts both dev servers.",
+    "steps": [
+      "Run `pnpm install` from the repo root and confirm it exits 0",
+      "Run `./init.sh` and confirm it prints PASS for the web homepage and the serve unknown-slug check",
+      "Open http://localhost:5173 and confirm the SvelteKit homepage renders",
+      "Run `curl -H 'Host: x.plopp.site' http://localhost:8787/` and confirm a 404 response from apps/serve",
+      "Run `pnpm check` and `pnpm test` and confirm both exit 0"
+    ],
+    "passes": false
+  },
+  {
+    "id": "S2",
+    "phase": 1,
+    "category": "setup",
+    "description": "The Drizzle schema and first migration run against Neon and create users, sites, site_versions and abuse_reports.",
+    "steps": [
+      "Set DATABASE_URL in .dev.vars to a Neon branch",
+      "Run `pnpm db:generate` and confirm a migration file appears in packages/db",
+      "Run `pnpm db:migrate` and confirm it exits 0",
+      "Run `pnpm db:studio` (or psql `\\dt`) and confirm tables users, sites, site_versions, abuse_reports exist",
+      "Run `pnpm db:migrate` again and confirm it is a no-op"
+    ],
+    "passes": false
+  },
+  {
+    "id": "S3",
+    "phase": 1,
+    "category": "setup",
+    "description": "Wrangler bindings for R2, KV and Analytics Engine work in local dev for both apps/web and apps/serve.",
+    "steps": [
+      "Start `pnpm dev:serve` and confirm wrangler lists the R2, KV and Analytics Engine bindings",
+      "Hit a dev-only route in apps/web that writes a test object to R2 and a test key to KV",
+      "Confirm apps/serve can read the same KV key and R2 object locally",
+      "Confirm an Analytics Engine writeDataPoint call does not throw in local dev"
+    ],
+    "passes": false
+  },
+  {
+    "id": "UP-01",
+    "phase": 1,
+    "category": "upload",
+    "description": "Pressing Ctrl+V anywhere on the homepage with HTML in the clipboard publishes it and shows a link.",
+    "steps": [
+      "Open the homepage at http://localhost:5173",
+      "Copy `<h1>Hello Plopp</h1>` to the clipboard",
+      "Click on an empty area of the page (no input focused) and press Ctrl+V (Cmd+V on macOS)",
+      "Confirm the plop animation plays and a success screen shows a link like https://{slug}.plopp.site",
+      "Open the link and confirm the page shows 'Hello Plopp'"
+    ],
+    "passes": false
+  },
+  {
+    "id": "UP-02",
+    "phase": 1,
+    "category": "upload",
+    "description": "Dropping a single .html file on the homepage publishes it.",
+    "steps": [
+      "Open the homepage",
+      "Drag a file `test.html` containing `<p>dropped</p>` onto the page",
+      "Confirm the drop zone highlights while dragging",
+      "Confirm a success screen shows a link",
+      "Open the link and confirm it shows 'dropped'"
+    ],
+    "passes": false
+  },
+  {
+    "id": "UP-03",
+    "phase": 1,
+    "category": "upload",
+    "description": "Dropping a .zip with index.html at the root (or inside one top-level folder) publishes all files with working relative links.",
+    "steps": [
+      "Create site.zip with index.html, about.html, css/style.css and img/logo.png, where index.html links to about.html, css/style.css and img/logo.png",
+      "Drop site.zip on the homepage and confirm a success link appears",
+      "Open the link: confirm the stylesheet is applied and the image loads",
+      "Click the link to about.html and confirm it loads",
+      "Repeat with the same files wrapped in a single top folder `mysite/` and confirm identical behaviour"
+    ],
+    "passes": false
+  },
+  {
+    "id": "UP-04",
+    "phase": 1,
+    "category": "upload",
+    "description": "A .zip without index.html is rejected with a clear error.",
+    "steps": [
+      "Create nope.zip containing only page.html and style.css",
+      "Drop nope.zip on the homepage",
+      "Confirm an error message says the zip needs an index.html at its root",
+      "Confirm no site row was created in Postgres and nothing was written to R2"
+    ],
+    "passes": false
+  },
+  {
+    "id": "UP-05",
+    "phase": 1,
+    "category": "upload",
+    "description": "Dropping a .pdf publishes it inside a viewer page.",
+    "steps": [
+      "Drop a 2-page sample.pdf on the homepage",
+      "Confirm a success link appears",
+      "Open the link and confirm an HTML viewer page shows the PDF with both pages visible or navigable",
+      "Confirm the raw PDF is served with Content-Type application/pdf"
+    ],
+    "passes": false
+  },
+  {
+    "id": "UP-06",
+    "phase": 1,
+    "category": "upload",
+    "description": "Files over the free size limit from limits.ts are rejected in the browser before any upload starts.",
+    "steps": [
+      "Read the free max upload size from packages/shared/limits.ts",
+      "Drop a file 1 MB larger than that limit on the homepage",
+      "Confirm an error toast names the limit and no network request to R2 or /api/uploads is made (check devtools / Playwright request log)",
+      "Confirm the API also rejects an oversized declared size with HTTP 413 when called directly"
+    ],
+    "passes": false
+  },
+  {
+    "id": "UP-07",
+    "phase": 1,
+    "category": "upload",
+    "description": "Large files are uploaded from the browser directly to R2 via presigned URLs, not through the Worker request body.",
+    "steps": [
+      "Drop a zip of about 10 MB on the homepage",
+      "In the network log, confirm the file bytes are sent via PUT to an R2 presigned URL",
+      "Confirm the request to /api/uploads and /api/uploads/finalize carry only JSON metadata (a few KB)",
+      "Confirm the published site loads correctly"
+    ],
+    "passes": false
+  },
+  {
+    "id": "UP-08",
+    "phase": 1,
+    "category": "upload",
+    "description": "The success screen shows the link, a copy button (toast 'Link copied'), a QR code and an open-in-new-tab button.",
+    "steps": [
+      "Publish any page",
+      "Confirm the success screen shows the full link text",
+      "Click Copy and confirm the clipboard holds the link and a toast reads 'Link copied'",
+      "Confirm a QR code is shown that decodes to the same link",
+      "Click Open and confirm the site opens in a new tab"
+    ],
+    "passes": false
+  },
+  {
+    "id": "UP-09",
+    "phase": 1,
+    "category": "upload",
+    "description": "Generated slugs are readable (adjective-animal-number, e.g. brave-otter-42) and unique.",
+    "steps": [
+      "Publish three pages and confirm each slug matches /^[a-z]+-[a-z]+-\\d{1,3}$/",
+      "Run the slug unit test that generates 10,000 slugs and confirm the format holds",
+      "Run the unit test that forces a collision and confirm the generator retries until it finds a free slug",
+      "Confirm the sites.slug column has a unique constraint"
+    ],
+    "passes": false
+  },
+  {
+    "id": "SV-01",
+    "phase": 1,
+    "category": "serve",
+    "description": "{slug}.SITES_DOMAIN serves the site's index.html with Content-Type text/html.",
+    "steps": [
+      "Publish a page and note its slug",
+      "Request `/` on {slug}.SITES_DOMAIN and confirm 200 with the uploaded HTML",
+      "Confirm the Content-Type header is `text/html; charset=utf-8`",
+      "Request `/index.html` and confirm the same content"
+    ],
+    "passes": false
+  },
+  {
+    "id": "SV-02",
+    "phase": 1,
+    "category": "serve",
+    "description": "Nested assets (css, js, images, fonts) load with correct Content-Type headers.",
+    "steps": [
+      "Publish a zip containing css/a.css, js/a.js, img/a.png, img/a.svg and fonts/a.woff2",
+      "Request each asset on the site domain",
+      "Confirm Content-Types: text/css, text/javascript, image/png, image/svg+xml, font/woff2",
+      "Request a missing path and confirm a 404 response"
+    ],
+    "passes": false
+  },
+  {
+    "id": "SV-03",
+    "phase": 1,
+    "category": "serve",
+    "description": "An unknown slug shows a branded 404 page.",
+    "steps": [
+      "Request https://does-not-exist-999.SITES_DOMAIN/",
+      "Confirm HTTP status 404",
+      "Confirm the page shows Plopp branding and a link to APP_DOMAIN to create a page"
+    ],
+    "passes": false
+  },
+  {
+    "id": "SV-04",
+    "phase": 1,
+    "category": "serve",
+    "description": "An expired site shows an 'expired' page and a blocked site shows a 'removed' page.",
+    "steps": [
+      "Publish a page, then set its expiresAt in Postgres and KV to a past time",
+      "Request the site and confirm HTTP 410 and the 'expired' page",
+      "Publish another page and set its status to blocked in Postgres and KV",
+      "Request it and confirm HTTP 451 (or 410) and the 'removed' page",
+      "Confirm neither response contains the original uploaded content"
+    ],
+    "passes": false
+  },
+  {
+    "id": "SV-05",
+    "phase": 1,
+    "category": "serve",
+    "description": "Free-plan sites get a small 'Hosted on Plopp' badge injected into HTML responses.",
+    "steps": [
+      "Publish an HTML page as an anonymous user",
+      "Open it and confirm a 'Hosted on Plopp' badge is visible in a corner",
+      "Confirm the badge is injected before </body> in the HTML source",
+      "Confirm CSS and JS assets of the same site are served unmodified"
+    ],
+    "passes": false
+  },
+  {
+    "id": "SV-06",
+    "phase": 1,
+    "category": "serve",
+    "description": "Security headers are set on served pages and served pages cannot read APP_DOMAIN cookies.",
+    "steps": [
+      "Request a published site and confirm headers X-Content-Type-Options: nosniff, Referrer-Policy and a restrictive Permissions-Policy",
+      "Log in on APP_DOMAIN so a session cookie exists",
+      "Publish a page whose script prints document.cookie, open it, and confirm no APP_DOMAIN cookie appears",
+      "Confirm the app session cookie is set without a Domain attribute covering SITES_DOMAIN"
+    ],
+    "passes": false
+  },
+  {
+    "id": "SV-07",
+    "phase": 1,
+    "category": "serve",
+    "description": "Page views never hit Postgres, verified by a test that runs apps/serve with no database configured.",
+    "steps": [
+      "Confirm apps/serve/package.json does not depend on packages/db or any Postgres driver",
+      "Run the serve test suite with DATABASE_URL unset and KV/R2 seeded with a fixture site",
+      "Confirm the fixture site serves 200 with correct content",
+      "Confirm a lint/test check fails if any file in apps/serve imports packages/db"
+    ],
+    "passes": false
+  },
+  {
+    "id": "AU-01",
+    "phase": 2,
+    "category": "auth",
+    "description": "A user can sign up and log in with email and password via Better Auth.",
+    "steps": [
+      "Open /signup, enter a new email and password, and submit",
+      "Confirm redirect to /dashboard and the user's email is shown",
+      "Log out, open /login, enter the same credentials and submit",
+      "Confirm redirect to /dashboard",
+      "Submit a wrong password and confirm a clear error message"
+    ],
+    "passes": false
+  },
+  {
+    "id": "AU-02",
+    "phase": 2,
+    "category": "auth",
+    "description": "A user can sign in with Google.",
+    "steps": [
+      "Open /login and click 'Continue with Google'",
+      "Complete the Google consent screen with a test account",
+      "Confirm redirect to /dashboard with the Google account's name",
+      "Confirm a users row and a linked account row exist in Postgres"
+    ],
+    "passes": false
+  },
+  {
+    "id": "AU-03",
+    "phase": 2,
+    "category": "auth",
+    "description": "Logging out clears the session.",
+    "steps": [
+      "Log in and open /dashboard",
+      "Click Log out",
+      "Confirm the session cookie is removed and the session row is deleted",
+      "Open /dashboard and confirm redirect to /login"
+    ],
+    "passes": false
+  },
+  {
+    "id": "DB-01",
+    "phase": 2,
+    "category": "dashboard",
+    "description": "A logged-in user sees a list of their sites with name, link, views, created date and expiry.",
+    "steps": [
+      "Log in and publish two pages",
+      "Open /dashboard",
+      "Confirm both sites appear with name, clickable link, view count, created date and expiry (or 'Never')",
+      "Log in as a different user and confirm those sites are not listed"
+    ],
+    "passes": false
+  },
+  {
+    "id": "DB-02",
+    "phase": 2,
+    "category": "dashboard",
+    "description": "An anonymous site can be claimed into an account after sign-up.",
+    "steps": [
+      "As an anonymous visitor, publish a page",
+      "Click 'Save this page' on the success screen and sign up",
+      "Confirm the site now appears on /dashboard",
+      "Confirm sites.owner_id is set and the claim token is cleared",
+      "Confirm the site's expiry now follows the account's plan from limits.ts"
+    ],
+    "passes": false
+  },
+  {
+    "id": "DB-03",
+    "phase": 2,
+    "category": "dashboard",
+    "description": "A user can rename a site's slug if the new slug is available.",
+    "steps": [
+      "On /dashboard, open a site's settings and change the slug to `my-portfolio`",
+      "Confirm https://my-portfolio.SITES_DOMAIN serves the site",
+      "Confirm the old slug now returns the 404 page",
+      "Try renaming another site to `my-portfolio` and confirm a 'slug taken' error",
+      "Try an invalid slug (`Bad Slug!`) and confirm a validation error"
+    ],
+    "passes": false
+  },
+  {
+    "id": "DB-04",
+    "phase": 2,
+    "category": "dashboard",
+    "description": "A user can delete a site and its link stops working within seconds.",
+    "steps": [
+      "On /dashboard, click Delete on a site and confirm the dialog",
+      "Confirm the site disappears from the list",
+      "Within 60 seconds, request the site link and confirm the 404 page",
+      "Confirm Postgres status is deleted, the KV key is gone and R2 objects are removed"
+    ],
+    "passes": false
+  },
+  {
+    "id": "VR-01",
+    "phase": 2,
+    "category": "versioning",
+    "description": "Uploading a new version keeps the same link and updates the content.",
+    "steps": [
+      "Publish a page with text 'v1' while logged in",
+      "From the dashboard, upload a new version with text 'v2'",
+      "Confirm the link is unchanged and now shows 'v2'",
+      "Confirm site_versions has two rows and KV points to version 2"
+    ],
+    "passes": false
+  },
+  {
+    "id": "VR-02",
+    "phase": 2,
+    "category": "versioning",
+    "description": "Previous versions are listed and one can be restored.",
+    "steps": [
+      "Using a site with versions v1 and v2, open its version history",
+      "Confirm both versions are listed with dates and sizes",
+      "Click Restore on v1",
+      "Confirm the link shows 'v1' content again and KV points to version 1"
+    ],
+    "passes": false
+  },
+  {
+    "id": "EX-01",
+    "phase": 2,
+    "category": "expiry",
+    "description": "Anonymous sites expire after the free-plan duration defined in limits.ts.",
+    "steps": [
+      "Publish a page anonymously",
+      "Confirm sites.expires_at equals created_at plus the free expiry from limits.ts",
+      "Confirm the success screen shows when the page expires",
+      "Advance time (or set expires_at to the past) and confirm the site serves the expired page"
+    ],
+    "passes": false
+  },
+  {
+    "id": "EX-02",
+    "phase": 2,
+    "category": "expiry",
+    "description": "A nightly cron deletes expired sites from R2 and KV and marks them expired in Postgres.",
+    "steps": [
+      "Create two sites with expires_at in the past and one in the future",
+      "Trigger the scheduled handler locally (wrangler dev --test-scheduled, then curl /__scheduled)",
+      "Confirm the two expired sites have status expired in Postgres, no KV key and no R2 objects",
+      "Confirm the future site is untouched",
+      "Confirm the cron schedule is configured in wrangler config"
+    ],
+    "passes": false
+  },
+  {
+    "id": "AB-01",
+    "phase": 3,
+    "category": "abuse",
+    "description": "Cloudflare Turnstile protects anonymous uploads and sign-up.",
+    "steps": [
+      "Open the homepage anonymously and confirm a Turnstile widget (or invisible challenge) runs before upload",
+      "Call /api/uploads without a Turnstile token and confirm HTTP 403",
+      "Call it with an invalid token and confirm HTTP 403",
+      "Submit the sign-up form without a valid token and confirm it is rejected"
+    ],
+    "passes": false
+  },
+  {
+    "id": "AB-02",
+    "phase": 3,
+    "category": "abuse",
+    "description": "Uploads containing password inputs plus brand keywords (bank, PayPal, Microsoft login, SBI, etc.) are flagged for review and not served until approved.",
+    "steps": [
+      "Publish HTML with `<input type=\"password\">` and the text 'SBI Net Banking Login'",
+      "Confirm the uploader sees an 'under review' message and the site status is pending_review",
+      "Request the site link and confirm it does not serve the content",
+      "Approve it from the admin page and confirm it now serves",
+      "Publish HTML with a password input but no brand keywords and confirm it is served normally"
+    ],
+    "passes": false
+  },
+  {
+    "id": "AB-03",
+    "phase": 3,
+    "category": "abuse",
+    "description": "Links inside uploaded HTML are checked against Safe Browsing and uploads with malicious links are rejected.",
+    "steps": [
+      "Publish HTML linking to Google's Safe Browsing test URL (testsafebrowsing.appspot.com malware page)",
+      "Confirm the upload is rejected with a clear message and nothing is served",
+      "Publish HTML linking only to https://example.com and confirm it publishes",
+      "Confirm the Safe Browsing API key is read from env, not hardcoded"
+    ],
+    "passes": false
+  },
+  {
+    "id": "AB-04",
+    "phase": 3,
+    "category": "abuse",
+    "description": "Uploads are rate-limited per IP and per account.",
+    "steps": [
+      "Read the upload rate limits from limits.ts",
+      "From one IP, send uploads until the anonymous limit is exceeded and confirm HTTP 429 with a Retry-After header",
+      "Logged in, exceed the per-account limit and confirm HTTP 429",
+      "Wait for the window to reset and confirm uploads work again"
+    ],
+    "passes": false
+  },
+  {
+    "id": "AB-05",
+    "phase": 3,
+    "category": "abuse",
+    "description": "A 'Report this page' link on the badge creates an abuse_report.",
+    "steps": [
+      "Open a free site and click 'Report' on the badge",
+      "Confirm a report form on APP_DOMAIN opens with the site prefilled",
+      "Pick a reason, submit, and confirm a thank-you message",
+      "Confirm an abuse_reports row exists with status open and a hashed reporter IP"
+    ],
+    "passes": false
+  },
+  {
+    "id": "AB-06",
+    "phase": 3,
+    "category": "abuse",
+    "description": "An admin page lists abuse reports and can block a site in one click, updating Postgres and KV.",
+    "steps": [
+      "Log in as a non-admin and confirm /admin returns 403",
+      "Log in as an admin and open /admin; confirm open reports are listed with site link and reason",
+      "Click Block on a reported site",
+      "Confirm Postgres status is blocked, the KV value status is blocked, and the report is actioned",
+      "Within 60 seconds, confirm the site serves the 'removed' page"
+    ],
+    "passes": false
+  },
+  {
+    "id": "PW-01",
+    "phase": 4,
+    "category": "password",
+    "description": "An owner can set a password on a site and visitors see a password page first.",
+    "steps": [
+      "On the dashboard, set password `hunter22` on a site",
+      "Open the site in a private window and confirm a password page is shown, not the content",
+      "Enter a wrong password and confirm an error",
+      "Remove the password and confirm the site serves directly again"
+    ],
+    "passes": false
+  },
+  {
+    "id": "PW-02",
+    "phase": 4,
+    "category": "password",
+    "description": "Entering the correct password sets a signed cookie scoped to that site only.",
+    "steps": [
+      "Enter the correct password on a protected site and confirm the content loads",
+      "Inspect the cookie: HttpOnly, Secure, SameSite set, host-only for {slug}.SITES_DOMAIN",
+      "Reload and confirm no password prompt",
+      "Open a second protected site and confirm it still asks for its password",
+      "Tamper with the cookie value and confirm the password page returns"
+    ],
+    "passes": false
+  },
+  {
+    "id": "AN-01",
+    "phase": 4,
+    "category": "analytics",
+    "description": "Every page view is logged to Analytics Engine with site, time, country, referrer and device.",
+    "steps": [
+      "Open a published site three times, once with a referrer",
+      "Query Analytics Engine via the SQL API for that siteId",
+      "Confirm three rows with timestamp, country, referrer and device type",
+      "Confirm asset requests (css/js/images) are not counted as page views"
+    ],
+    "passes": false
+  },
+  {
+    "id": "AN-02",
+    "phase": 4,
+    "category": "analytics",
+    "description": "The dashboard shows total views and a views-over-time chart per site.",
+    "steps": [
+      "Generate views on a site across at least two days (or seed data)",
+      "Open the site's analytics in the dashboard",
+      "Confirm the total view count matches Analytics Engine",
+      "Confirm a chart shows views per day for the selected range"
+    ],
+    "passes": false
+  },
+  {
+    "id": "AI-01",
+    "phase": 5,
+    "category": "jsx",
+    "description": "Uploading a React/JSX artifact (e.g. from Claude) compiles it with esbuild-wasm and it renders as a working page.",
+    "steps": [
+      "Paste a Claude-style React component (default export, uses useState and Tailwind classes)",
+      "Confirm the upload detects JSX and shows a 'Compiling' state",
+      "Open the published link and confirm the component renders",
+      "Click a button that updates state and confirm the UI updates",
+      "Paste invalid JSX and confirm a readable compile error is shown"
+    ],
+    "passes": false
+  },
+  {
+    "id": "AI-02",
+    "phase": 5,
+    "category": "autofix",
+    "description": "Missing <html>, <head> and <body> wrappers are added automatically.",
+    "steps": [
+      "Paste `<h1>Hi</h1><style>h1{color:red}</style>`",
+      "Open the published page and view source",
+      "Confirm the document has <!DOCTYPE html>, <html>, <head> with meta charset and viewport, and <body>",
+      "Confirm the heading is red"
+    ],
+    "passes": false
+  },
+  {
+    "id": "AI-03",
+    "phase": 5,
+    "category": "autofix",
+    "description": "References to missing local files (e.g. styles.css not in the upload) show a warning before publishing.",
+    "steps": [
+      "Paste HTML containing `<link rel=\"stylesheet\" href=\"styles.css\">` and `<img src=\"logo.png\">`",
+      "Confirm a warning lists styles.css and logo.png as missing",
+      "Confirm the user can publish anyway or cancel",
+      "Paste HTML referencing only https:// URLs and confirm no warning"
+    ],
+    "passes": false
+  },
+  {
+    "id": "PY-01",
+    "phase": 6,
+    "category": "payments",
+    "description": "The pricing page shows Free and Pro plans in INR or USD based on the visitor's location.",
+    "steps": [
+      "Open /pricing with CF-IPCountry IN (or simulated) and confirm prices in ₹",
+      "Open /pricing with CF-IPCountry US and confirm prices in $",
+      "Confirm Free and Pro limits shown come from limits.ts",
+      "Confirm a manual currency toggle switches between INR and USD"
+    ],
+    "passes": false
+  },
+  {
+    "id": "PY-02",
+    "phase": 6,
+    "category": "payments",
+    "description": "Indian users can subscribe via Razorpay and their plan updates in Postgres and KV.",
+    "steps": [
+      "As a logged-in Indian user, click Upgrade and complete Razorpay test-mode checkout",
+      "Confirm the Razorpay webhook signature is verified and a subscriptions row is created",
+      "Confirm users.plan is pro and KV entries for the user's sites have plan pro",
+      "Confirm the dashboard shows the Pro badge",
+      "Send a webhook with a bad signature and confirm HTTP 400 and no change"
+    ],
+    "passes": false
+  },
+  {
+    "id": "PY-03",
+    "phase": 6,
+    "category": "payments",
+    "description": "Non-Indian users can subscribe via Dodo Payments.",
+    "steps": [
+      "As a logged-in non-Indian user, click Upgrade and complete Dodo test-mode checkout",
+      "Confirm the Dodo webhook is verified and a subscriptions row with currency USD is created",
+      "Confirm users.plan is pro and site KV entries have plan pro",
+      "Send a webhook with a bad signature and confirm it is rejected"
+    ],
+    "passes": false
+  },
+  {
+    "id": "PY-04",
+    "phase": 6,
+    "category": "payments",
+    "description": "Cancelling a subscription downgrades the plan at the end of the billing period.",
+    "steps": [
+      "As a Pro user, click Cancel in billing settings",
+      "Confirm cancel_at_period_end is true and the user stays Pro",
+      "Simulate the period-end webhook from the provider",
+      "Confirm users.plan is free, site KV entries have plan free, and free expiry/badge rules apply"
+    ],
+    "passes": false
+  },
+  {
+    "id": "PR-01",
+    "phase": 6,
+    "category": "pro",
+    "description": "Pro sites never expire.",
+    "steps": [
+      "As a Pro user, publish a page",
+      "Confirm sites.expires_at is null and the dashboard shows 'Never'",
+      "Run the expiry cron and confirm the site is untouched"
+    ],
+    "passes": false
+  },
+  {
+    "id": "PR-02",
+    "phase": 6,
+    "category": "pro",
+    "description": "Pro sites are served without the Plopp badge.",
+    "steps": [
+      "As a Pro user, publish an HTML page",
+      "Open it and confirm no 'Hosted on Plopp' badge in the page or source",
+      "Downgrade to free and confirm the badge appears on the next request"
+    ],
+    "passes": false
+  },
+  {
+    "id": "PR-03",
+    "phase": 6,
+    "category": "pro",
+    "description": "Pro users get the higher file size limit from limits.ts.",
+    "steps": [
+      "Read free and pro size limits from limits.ts",
+      "As a Pro user, upload a file larger than the free limit but under the pro limit and confirm it publishes",
+      "Upload a file over the pro limit and confirm it is rejected",
+      "As a free user, confirm the same mid-size file is rejected"
+    ],
+    "passes": false
+  },
+  {
+    "id": "CD-01",
+    "phase": 6,
+    "category": "custom domain",
+    "description": "A Pro user adds a custom domain, gets CNAME instructions, and the site goes live with SSL via Cloudflare for SaaS.",
+    "steps": [
+      "As a Pro user, add `www.example-test.com` to a site in the dashboard",
+      "Confirm CNAME instructions pointing to the SITES_DOMAIN fallback origin are shown",
+      "Confirm a custom hostname is created via the Cloudflare API and a custom_domains row is pending",
+      "After DNS is set, confirm status becomes active and https://www.example-test.com serves the site with a valid certificate",
+      "Confirm a free user cannot add a custom domain"
+    ],
+    "passes": false
+  },
+  {
+    "id": "MC-01",
+    "phase": 7,
+    "category": "mcp",
+    "description": "A remote MCP server lets Claude or ChatGPT publish HTML to Plopp and returns the link.",
+    "steps": [
+      "Add the Plopp MCP server URL as a connector in Claude",
+      "Ask Claude to publish a small HTML page with Plopp",
+      "Confirm the tool call returns a https://{slug}.SITES_DOMAIN link",
+      "Open the link and confirm the content matches"
+    ],
+    "passes": false
+  },
+  {
+    "id": "MC-02",
+    "phase": 7,
+    "category": "mcp",
+    "description": "The MCP server publishes into the user's account using an API key created in the dashboard.",
+    "steps": [
+      "In the dashboard, create an API key and copy it (shown once)",
+      "Configure the MCP connector with that key and publish a page",
+      "Confirm the new site appears on the user's dashboard",
+      "Revoke the key and confirm the next MCP publish fails with an auth error",
+      "Confirm only the key hash is stored in api_keys"
+    ],
+    "passes": false
+  },
+  {
+    "id": "MC-03",
+    "phase": 7,
+    "category": "mcp",
+    "description": "The MCP server can update an existing site by slug, keeping the same link with a new version.",
+    "steps": [
+      "Publish a page via MCP and note the slug",
+      "Ask the assistant to update that slug with new HTML",
+      "Confirm the same link now shows the new content and site_versions has a new row",
+      "Try updating a slug owned by another user and confirm a permission error"
+    ],
+    "passes": false
+  }
+]

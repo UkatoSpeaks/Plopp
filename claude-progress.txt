@@ -1,0 +1,16 @@
+Plopp — agent progress log
+==========================
+Append one entry per session at the bottom. Never edit past entries.
+Format:
+  ## YYYY-MM-DD — Session N (short title)
+  Done:   what was finished (feature ids)
+  Broken: anything failing or half-done
+  Next:   the next feature(s) to pick up
+  Notes:  decisions, gotchas, anything the next session must know
+
+## 2026-12-21 — Session 0 (harness setup)
+Done: Created AGENTS.md, CLAUDE.md, feature_list.json, claude-progress.txt, init.sh,
+      .dev.vars.example, docs/ stubs.
+Broken: Nothing yet — no app code exists. init.sh will fail until S1 is done.
+Next: S1 (monorepo scaffold), then S2, S3, then UP-01.
+Notes: Domains are placeholders (plopp.in / plopp.site) until bought.

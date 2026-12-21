@@ -1,0 +1,41 @@
+# Copy to .dev.vars and fill in. Never commit .dev.vars.
+
+# Neon Postgres connection string (pooled), e.g. postgres://user:pass@host/db?sslmode=require
+DATABASE_URL=
+# Random 32+ byte secret for Better Auth session signing
+BETTER_AUTH_SECRET=
+# Base URL of the app for auth callbacks, e.g. http://localhost:5173
+BETTER_AUTH_URL=
+# Google OAuth client (AU-02)
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+
+# App + dashboard domain (placeholder: plopp.in)
+APP_DOMAIN=
+# User sites domain, must differ from APP_DOMAIN (placeholder: plopp.site)
+SITES_DOMAIN=
+
+# R2 S3-compatible credentials for presigned uploads (UP-07)
+R2_ACCOUNT_ID=
+R2_ACCESS_KEY_ID=
+R2_SECRET_ACCESS_KEY=
+# R2 bucket name (plopp-sites)
+R2_BUCKET=
+
+# Cloudflare Turnstile (AB-01)
+TURNSTILE_SITE_KEY=
+TURNSTILE_SECRET_KEY=
+# Google Safe Browsing / Web Risk API key (AB-03)
+SAFE_BROWSING_API_KEY=
+# Secret for signing site password cookies / KV-derived tokens (PW-02)
+KV_SIGNING_SECRET=
+
+# Razorpay, India INR payments (PY-02)
+RAZORPAY_KEY_ID=
+RAZORPAY_KEY_SECRET=
+# Dodo Payments, global USD payments (PY-03)
+DODO_API_KEY=
+
+# Cloudflare API token + zone for custom hostnames (CD-01)
+CF_API_TOKEN=
+CF_ZONE_ID=
